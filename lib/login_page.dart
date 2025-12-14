@@ -1,77 +1,84 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'home_page.dart';
 import 'admin_page.dart';
 import 'package:flutter/foundation.dart';
-import 'utils/admin_util.dart';
+import 'admin_util.dart';
 
-class LoginPage extends StatefulWidget{
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+
   @override
-  LoginPageState createState() => LoginPageState();
+  @override
+  State<LoginPage> createState() => LoginPageState();
 }
 
-class LoginPageState extends State<LoginPage>{
+class LoginPageState extends State<LoginPage> {
   bool isLogin = true; // true Login, false Register
   final nameCon = TextEditingController();
   final ageCon = TextEditingController();
   final emailCon = TextEditingController();
   final passwordCon = TextEditingController();
-  
-  void submit() async{
+
+  void submit() async {
     final name = nameCon.text.trim();
     final age = ageCon.text.trim();
     final email = emailCon.text.trim();
     final password = passwordCon.text.trim();
-    
-    try{
-      if(isLogin){
-        await FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: password);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Амжилттай нэвтэрлээ!"))
+
+    try {
+      if (isLogin) {
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: email,
+          password: password,
         );
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Амжилттай нэвтэрлээ!")));
         await checkUserAndNavigate(FirebaseAuth.instance.currentUser!.uid);
-      }else{
-        final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: password);
+      } else {
+        final credential = await FirebaseAuth.instance
+            .createUserWithEmailAndPassword(email: email, password: password);
         // store user data in firestore
-        await FirebaseFirestore.instance.collection('user').doc(credential.user!.uid).set({
-          'name' : name,
-          'age' : int.tryParse(age) ?? 0,
-          'email' : email,
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Амжилттай бүртгэгдлээ!"))
-        );
+        await FirebaseFirestore.instance
+            .collection('user')
+            .doc(credential.user!.uid)
+            .set({'name': name, 'age': int.tryParse(age) ?? 0, 'email': email});
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Амжилттай бүртгэгдлээ!")));
         await checkUserAndNavigate(credential.user!.uid);
       }
-    }catch(e){
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Алдаа: ${e.toString()}"))
-        );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Алдаа: ${e.toString()}")));
     }
   }
-  
+
   Future<void> checkUserAndNavigate(String userId) async {
     try {
-      DocumentSnapshot userDoc = await FirebaseFirestore.instance
-          .collection('user')
-          .doc(userId)
-          .get();
-      
+      DocumentSnapshot userDoc =
+          await FirebaseFirestore.instance.collection('user').doc(userId).get();
+
       if (userDoc.exists) {
         Map<String, dynamic> userData = userDoc.data() as Map<String, dynamic>;
         bool isAdmin = userData['isAdmin'] == true;
-        
+
+        if (!mounted) return;
         if (isAdmin) {
           Navigator.pushReplacement(
-            context, 
-            MaterialPageRoute(builder: (context) => AdminPage())
+            context,
+            MaterialPageRoute(builder: (context) => AdminPage()),
           );
         } else {
           Navigator.pushReplacement(
-            context, 
-            MaterialPageRoute(builder: (context) => HomePage())
+            context,
+            MaterialPageRoute(builder: (context) => HomePage()),
           );
         }
       } else {
@@ -82,31 +89,30 @@ class LoginPageState extends State<LoginPage>{
           'isAdmin': false,
           'createdAt': FieldValue.serverTimestamp(),
         });
-        
+        if (!mounted) return;
         Navigator.pushReplacement(
-          context, 
-          MaterialPageRoute(builder: (context) => HomePage())
+          context,
+          MaterialPageRoute(builder: (context) => HomePage()),
         );
       }
     } catch (e) {
-      print('Error checking user type: $e');
-      
-      // Default to home page on error
+      debugPrint('Error checking user type: $e');
+      if (!mounted) return;
       Navigator.pushReplacement(
-        context, 
-        MaterialPageRoute(builder: (context) => HomePage())
+        context,
+        MaterialPageRoute(builder: (context) => HomePage()),
       );
     }
   }
-  
+
   @override
-  Widget build(BuildContext context){
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text("Нэвтрэх/Бүртгүүлэх"),),
+      appBar: AppBar(title: Text("Нэвтрэх/Бүртгүүлэх")),
       body: ListView(
         padding: EdgeInsets.all(16.0),
         children: [
-          if(!isLogin)...[
+          if (!isLogin) ...[
             TextFormField(
               decoration: InputDecoration(
                 labelText: "Нэр",
@@ -156,18 +162,20 @@ class LoginPageState extends State<LoginPage>{
           ),
           SizedBox(height: 12),
           TextButton(
-            onPressed: (){
+            onPressed: () {
               setState(() {
                 isLogin = !isLogin;
               });
             },
             child: Text(
-              isLogin ? "Бүртгэл байхгүй юу? Энд дарж бүртгүүлнэ үү" : "Бүртгэлтэй юу? Энд дарж нэвтэрнэ үү",
+              isLogin
+                  ? "Бүртгэл байхгүй юу? Энд дарж бүртгүүлнэ үү"
+                  : "Бүртгэлтэй юу? Энд дарж нэвтэрнэ үү",
               style: TextStyle(fontSize: 16),
             ),
           ),
           // Only show in debug mode for admin setup
-          if (kDebugMode) {
+          if (kDebugMode)
             TextButton(
               onPressed: () async {
                 final email = emailCon.text.trim();
@@ -177,16 +185,16 @@ class LoginPageState extends State<LoginPage>{
                   );
                   return;
                 }
-                
+
                 await AdminUtil.setFirstAdmin(email);
-                
+
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Admin access granted to: $email')),
                 );
               },
               child: Text('DEBUG: Make Admin'),
             ),
-          },
         ],
       ),
     );

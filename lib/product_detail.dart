@@ -4,62 +4,67 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 class ProductDetailPage extends StatefulWidget {
   final String productId;
-  
-  ProductDetailPage({required this.productId});
-  
+
+  const ProductDetailPage({super.key, required this.productId});
+
   @override
-  _ProductDetailPageState createState() => _ProductDetailPageState();
+  @override
+  State<ProductDetailPage> createState() => _ProductDetailPageState();
 }
 
 class _ProductDetailPageState extends State<ProductDetailPage> {
   Map<String, dynamic>? productData;
   bool isLoading = true;
   int quantity = 1;
-  
+
   @override
   void initState() {
     super.initState();
     fetchProductDetails();
   }
-  
+
   void fetchProductDetails() async {
     try {
-      DocumentSnapshot doc = await FirebaseFirestore.instance
-          .collection('products')
-          .doc(widget.productId)
-          .get();
-          
+      DocumentSnapshot doc =
+          await FirebaseFirestore.instance
+              .collection('products')
+              .doc(widget.productId)
+              .get();
+
       if (doc.exists) {
+        if (!mounted) return;
         setState(() {
           productData = doc.data() as Map<String, dynamic>;
           productData!['id'] = doc.id;
           isLoading = false;
         });
       } else {
+        if (!mounted) return;
         setState(() {
           isLoading = false;
         });
       }
     } catch (e) {
-      print('Error: $e');
+      debugPrint('Error: $e');
+      if (!mounted) return;
       setState(() {
         isLoading = false;
       });
     }
   }
-  
+
   void addToCart() async {
     if (productData == null) return;
-    
+
     try {
       final userId = FirebaseAuth.instance.currentUser?.uid;
       if (userId == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('You are not logged in'))
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('You are not logged in')));
         return;
       }
-      
+
       await FirebaseFirestore.instance.collection('carts').add({
         'userId': userId,
         'productId': widget.productId,
@@ -68,17 +73,19 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         'quantity': quantity,
         'timestamp': FieldValue.serverTimestamp(),
       });
-      
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Product added to cart'))
-      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Product added to cart')));
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'))
-      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error: $e')));
     }
   }
-  
+
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
@@ -87,14 +94,14 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         body: Center(child: CircularProgressIndicator()),
       );
     }
-    
+
     if (productData == null) {
       return Scaffold(
         appBar: AppBar(title: Text('Product Details')),
         body: Center(child: Text('Product not found')),
       );
     }
-    
+
     return Scaffold(
       appBar: AppBar(title: Text(productData!['name'] ?? 'Product Details')),
       body: SingleChildScrollView(
@@ -130,7 +137,11 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   SizedBox(height: 8),
                   Text(
                     '\$${productData!['price']?.toString() ?? '0.00'}',
-                    style: TextStyle(fontSize: 20, color: Colors.blue, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontSize: 20,
+                      color: Colors.blue,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   SizedBox(height: 16),
                   Text(
@@ -158,12 +169,18 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                         },
                       ),
                       Container(
-                        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           border: Border.all(color: Colors.grey),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text('$quantity', style: TextStyle(fontSize: 16)),
+                        child: Text(
+                          '$quantity',
+                          style: TextStyle(fontSize: 16),
+                        ),
                       ),
                       IconButton(
                         icon: Icon(Icons.add),
@@ -188,7 +205,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     onPressed: () {
                       // Implement direct checkout functionality
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Processing purchase...'))
+                        SnackBar(content: Text('Processing purchase...')),
                       );
                     },
                     style: ElevatedButton.styleFrom(

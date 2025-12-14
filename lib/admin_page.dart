@@ -4,30 +4,35 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'admin_settings.dart';
 
 class AdminPage extends StatefulWidget {
+  const AdminPage({super.key});
+
   @override
-  _AdminPageState createState() => _AdminPageState();
+  @override
+  State<AdminPage> createState() => _AdminPageState();
 }
 
-class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMixin {
+class _AdminPageState extends State<AdminPage>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
   }
-  
+
   @override
   void dispose() {
     _tabController.dispose();
     super.dispose();
   }
-  
+
   void logout() async {
     await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
     Navigator.of(context).pushReplacementNamed('/');
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -43,10 +48,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
               );
             },
           ),
-          IconButton(
-            icon: Icon(Icons.exit_to_app),
-            onPressed: logout,
-          ),
+          IconButton(icon: Icon(Icons.exit_to_app), onPressed: logout),
         ],
         bottom: TabBar(
           controller: _tabController,
@@ -65,27 +67,28 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
           UserManagementTab(),
         ],
       ),
-      floatingActionButton: _tabController.index == 0 
-          ? FloatingActionButton(
-              onPressed: () {
-                // Open form to add new product
-                _showAddProductDialog(context);
-              },
-              child: Icon(Icons.add),
-            ) 
-          : null,
+      floatingActionButton:
+          _tabController.index == 0
+              ? FloatingActionButton(
+                onPressed: () {
+                  // Open form to add new product
+                  _showAddProductDialog(context);
+                },
+                child: Icon(Icons.add),
+              )
+              : null,
     );
   }
-  
+
   void _showAddProductDialog(BuildContext context) {
     final nameController = TextEditingController();
     final priceController = TextEditingController();
     final descriptionController = TextEditingController();
     final imageUrlController = TextEditingController();
     String selectedCategory = 'Wheels';
-    
+
     final categories = ['Wheels', 'Engine', 'Lights', 'Interior', 'Audio'];
-    
+
     showDialog(
       context: context,
       builder: (context) {
@@ -96,14 +99,15 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
-                  value: selectedCategory,
+                  initialValue: selectedCategory,
                   decoration: InputDecoration(labelText: 'Category'),
-                  items: categories.map((category) {
-                    return DropdownMenuItem(
-                      value: category,
-                      child: Text(category),
-                    );
-                  }).toList(),
+                  items:
+                      categories.map((category) {
+                        return DropdownMenuItem(
+                          value: category,
+                          child: Text(category),
+                        );
+                      }).toList(),
                   onChanged: (value) {
                     if (value != null) {
                       selectedCategory = value;
@@ -148,14 +152,16 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                     'image': imageUrlController.text,
                     'createdAt': FieldValue.serverTimestamp(),
                   });
+                  if (!context.mounted) return;
                   Navigator.pop(context);
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text('Product added successfully')),
                   );
                 } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error: $e')),
-                  );
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text('Error: $e')));
                 }
               },
               child: Text('Add'),
@@ -168,47 +174,51 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
 }
 
 class ProductManagementTab extends StatelessWidget {
+  const ProductManagementTab({super.key});
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('products')
-          .orderBy('createdAt', descending: true)
-          .snapshots(),
+      stream:
+          FirebaseFirestore.instance
+              .collection('products')
+              .orderBy('createdAt', descending: true)
+              .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Center(child: CircularProgressIndicator());
         }
-        
+
         if (snapshot.hasError) {
           return Center(child: Text('Error: ${snapshot.error}'));
         }
-        
+
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
           return Center(child: Text('No products found'));
         }
-        
+
         return ListView.builder(
           itemCount: snapshot.data!.docs.length,
           itemBuilder: (context, index) {
             final doc = snapshot.data!.docs[index];
             final data = doc.data() as Map<String, dynamic>;
-            
+
             return ListTile(
-              leading: data['image'] != null && data['image'].isNotEmpty
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: Image.network(
-                        data['image'],
-                        width: 50,
-                        height: 50,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Icon(Icons.broken_image, size: 50);
-                        },
-                      ),
-                    )
-                  : Icon(Icons.inventory),
+              leading:
+                  data['image'] != null && data['image'].isNotEmpty
+                      ? ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: Image.network(
+                          data['image'],
+                          width: 50,
+                          height: 50,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Icon(Icons.broken_image, size: 50);
+                          },
+                        ),
+                      )
+                      : Icon(Icons.inventory),
               title: Text(data['name'] ?? 'No name'),
               subtitle: Text('${data['category']} - \$${data['price']}'),
               trailing: Row(
@@ -223,37 +233,50 @@ class ProductManagementTab extends StatelessWidget {
                   IconButton(
                     icon: Icon(Icons.delete, color: Colors.red),
                     onPressed: () async {
-                      bool confirm = await showDialog(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: Text('Confirm Delete'),
-                          content: Text('Are you sure you want to delete this product?'),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.of(context).pop(false),
-                              child: Text('Cancel'),
-                            ),
-                            TextButton(
-                              onPressed: () => Navigator.of(context).pop(true),
-                              child: Text('Delete', style: TextStyle(color: Colors.red)),
-                            ),
-                          ],
-                        ),
-                      ) ?? false;
-                      
+                      bool confirm =
+                          await showDialog(
+                            context: context,
+                            builder:
+                                (context) => AlertDialog(
+                                  title: Text('Confirm Delete'),
+                                  content: Text(
+                                    'Are you sure you want to delete this product?',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed:
+                                          () =>
+                                              Navigator.of(context).pop(false),
+                                      child: Text('Cancel'),
+                                    ),
+                                    TextButton(
+                                      onPressed:
+                                          () => Navigator.of(context).pop(true),
+                                      child: Text(
+                                        'Delete',
+                                        style: TextStyle(color: Colors.red),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                          ) ??
+                          false;
+
                       if (confirm) {
                         try {
                           await FirebaseFirestore.instance
                               .collection('products')
                               .doc(doc.id)
                               .delete();
+                          if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(content: Text('Product deleted')),
                           );
                         } catch (e) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Error: $e')),
-                          );
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text('Error: $e')));
                         }
                       }
                     },
@@ -269,32 +292,35 @@ class ProductManagementTab extends StatelessWidget {
 }
 
 class OrderManagementTab extends StatelessWidget {
+  const OrderManagementTab({super.key});
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('orders')
-          .orderBy('timestamp', descending: true)
-          .snapshots(),
+      stream:
+          FirebaseFirestore.instance
+              .collection('orders')
+              .orderBy('timestamp', descending: true)
+              .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Center(child: CircularProgressIndicator());
         }
-        
+
         if (snapshot.hasError) {
           return Center(child: Text('Error: ${snapshot.error}'));
         }
-        
+
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
           return Center(child: Text('No orders found'));
         }
-        
+
         return ListView.builder(
           itemCount: snapshot.data!.docs.length,
           itemBuilder: (context, index) {
             final doc = snapshot.data!.docs[index];
             final data = doc.data() as Map<String, dynamic>;
-            
+
             return ExpansionTile(
               title: Text('Order #${doc.id.substring(0, 8)}'),
               subtitle: Text('Status: ${data['status'] ?? 'Pending'}'),
@@ -306,10 +332,17 @@ class OrderManagementTab extends StatelessWidget {
                     children: [
                       Text('Customer: ${data['userName'] ?? 'Unknown'}'),
                       Text('Email: ${data['userEmail'] ?? 'Unknown'}'),
-                      Text('Total: \$${data['totalAmount']?.toStringAsFixed(2) ?? '0.00'}'),
-                      Text('Date: ${data['timestamp']?.toDate().toString() ?? 'Unknown'}'),
+                      Text(
+                        'Total: \$${data['totalAmount']?.toStringAsFixed(2) ?? '0.00'}',
+                      ),
+                      Text(
+                        'Date: ${data['timestamp']?.toDate().toString() ?? 'Unknown'}',
+                      ),
                       SizedBox(height: 8),
-                      Text('Items:', style: TextStyle(fontWeight: FontWeight.bold)),
+                      Text(
+                        'Items:',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
                       ListView.builder(
                         shrinkWrap: true,
                         physics: NeverScrollableScrollPhysics(),
@@ -318,8 +351,12 @@ class OrderManagementTab extends StatelessWidget {
                           final item = (data['items'] as List)[itemIndex];
                           return ListTile(
                             dense: true,
-                            title: Text(item['productName'] ?? 'Unknown product'),
-                            subtitle: Text('Qty: ${item['quantity']} x \$${item['price']}'),
+                            title: Text(
+                              item['productName'] ?? 'Unknown product',
+                            ),
+                            subtitle: Text(
+                              'Qty: ${item['quantity']} x \$${item['price']}',
+                            ),
                           );
                         },
                       ),
@@ -372,31 +409,31 @@ class OrderManagementTab extends StatelessWidget {
 }
 
 class UserManagementTab extends StatelessWidget {
+  const UserManagementTab({super.key});
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('user')
-          .snapshots(),
+      stream: FirebaseFirestore.instance.collection('user').snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Center(child: CircularProgressIndicator());
         }
-        
+
         if (snapshot.hasError) {
           return Center(child: Text('Error: ${snapshot.error}'));
         }
-        
+
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
           return Center(child: Text('No users found'));
         }
-        
+
         return ListView.builder(
           itemCount: snapshot.data!.docs.length,
           itemBuilder: (context, index) {
             final doc = snapshot.data!.docs[index];
             final data = doc.data() as Map<String, dynamic>;
-            
+
             return ListTile(
               leading: CircleAvatar(
                 child: Text((data['name'] ?? 'U')[0].toUpperCase()),
@@ -411,15 +448,21 @@ class UserManagementTab extends StatelessWidget {
                         .collection('user')
                         .doc(doc.id)
                         .update({'isAdmin': value});
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(
-                        value ? 'User promoted to admin' : 'Admin rights removed'
-                      )),
+                      SnackBar(
+                        content: Text(
+                          value
+                              ? 'User promoted to admin'
+                              : 'Admin rights removed',
+                        ),
+                      ),
                     );
                   } catch (e) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Error: $e')),
-                    );
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text('Error: $e')));
                   }
                 },
               ),

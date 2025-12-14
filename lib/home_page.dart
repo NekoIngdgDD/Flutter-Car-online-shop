@@ -1,18 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
+
 import 'product_detail.dart';
 import 'cart_page.dart';
 
 class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
   @override
-  HomePageState createState() => HomePageState();
+  @override
+  State<HomePage> createState() => HomePageState();
 }
 
 class HomePageState extends State<HomePage> {
-  final List<String> categories = ['Wheels', 'Engine', 'Lights', 'Interior', 'Audio'];
+  final List<String> categories = [
+    'Wheels',
+    'Engine',
+    'Lights',
+    'Interior',
+    'Audio',
+  ];
   String selectedCategory = 'Wheels';
   List<Map<String, dynamic>> products = [];
   bool isLoading = true;
@@ -27,17 +35,18 @@ class HomePageState extends State<HomePage> {
     setState(() {
       isLoading = true;
     });
-    
+
     try {
       // Fetch data from Firestore
-      QuerySnapshot snapshot = await FirebaseFirestore.instance
-          .collection('products')
-          .where('category', isEqualTo: selectedCategory)
-          .get();
-          
+      QuerySnapshot snapshot =
+          await FirebaseFirestore.instance
+              .collection('products')
+              .where('category', isEqualTo: selectedCategory)
+              .get();
+
       List<Map<String, dynamic>> loadedProducts = [];
-      
-      snapshot.docs.forEach((doc) {
+
+      for (var doc in snapshot.docs) {
         loadedProducts.add({
           'id': doc.id,
           'name': doc['name'],
@@ -45,22 +54,25 @@ class HomePageState extends State<HomePage> {
           'image': doc['image'],
           'description': doc['description'],
         });
-      });
-      
+      }
+
+      if (!mounted) return;
       setState(() {
         products = loadedProducts;
         isLoading = false;
       });
     } catch (e) {
-      print('Error: $e');
+      debugPrint('Error: $e');
+      if (!mounted) return;
       setState(() {
         isLoading = false;
       });
     }
   }
-  
+
   void logout() async {
     await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
     Navigator.of(context).pushReplacementNamed('/');
   }
 
@@ -69,16 +81,11 @@ class HomePageState extends State<HomePage> {
     return Scaffold(
       appBar: AppBar(
         title: Text('Car Equipment & Gear'),
-        actions: [
-          IconButton(
-            icon: Icon(Icons.exit_to_app),
-            onPressed: logout,
-          )
-        ],
+        actions: [IconButton(icon: Icon(Icons.exit_to_app), onPressed: logout)],
       ),
       body: Column(
         children: [
-          Container(
+          SizedBox(
             height: 50,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
@@ -101,31 +108,32 @@ class HomePageState extends State<HomePage> {
             ),
           ),
           Expanded(
-            child: isLoading
-                ? Center(child: CircularProgressIndicator())
-                : products.isEmpty
+            child:
+                isLoading
+                    ? Center(child: CircularProgressIndicator())
+                    : products.isEmpty
                     ? Center(child: Text('No products found'))
                     : GridView.builder(
-                        padding: EdgeInsets.all(16),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 0.75,
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 16,
-                        ),
-                        itemCount: products.length,
-                        itemBuilder: (context, index) {
-                          return ProductCard(product: products[index]);
-                        },
+                      padding: EdgeInsets.all(16),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        childAspectRatio: 0.75,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 16,
                       ),
+                      itemCount: products.length,
+                      itemBuilder: (context, index) {
+                        return ProductCard(product: products[index]);
+                      },
+                    ),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
           Navigator.push(
-            context, 
-            MaterialPageRoute(builder: (context) => CartPage())
+            context,
+            MaterialPageRoute(builder: (context) => CartPage()),
           );
         },
         child: Icon(Icons.shopping_cart),
@@ -137,7 +145,7 @@ class HomePageState extends State<HomePage> {
 class ProductCard extends StatelessWidget {
   final Map<String, dynamic> product;
 
-  ProductCard({required this.product});
+  const ProductCard({super.key, required this.product});
 
   @override
   Widget build(BuildContext context) {
@@ -185,9 +193,9 @@ class ProductCard extends StatelessWidget {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => ProductDetailPage(
-                          productId: product['id'],
-                        ),
+                        builder:
+                            (context) =>
+                                ProductDetailPage(productId: product['id']),
                       ),
                     );
                   },

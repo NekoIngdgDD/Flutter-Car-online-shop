@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AdminSettings extends StatefulWidget {
+  const AdminSettings({super.key});
+
   @override
-  _AdminSettingsState createState() => _AdminSettingsState();
+  @override
+  State<AdminSettings> createState() => _AdminSettingsState();
 }
 
 class _AdminSettingsState extends State<AdminSettings> {
@@ -30,10 +32,11 @@ class _AdminSettingsState extends State<AdminSettings> {
     });
 
     try {
-      QuerySnapshot snapshot = await FirebaseFirestore.instance
-          .collection('user')
-          .where('isAdmin', isEqualTo: true)
-          .get();
+      QuerySnapshot snapshot =
+          await FirebaseFirestore.instance
+              .collection('user')
+              .where('isAdmin', isEqualTo: true)
+              .get();
 
       List<Map<String, dynamic>> admins = [];
       for (var doc in snapshot.docs) {
@@ -42,27 +45,29 @@ class _AdminSettingsState extends State<AdminSettings> {
         admins.add(data);
       }
 
+      if (!mounted) return;
       setState(() {
         adminUsers = admins;
         isLoading = false;
       });
     } catch (e) {
-      print('Error loading admin users: $e');
+      debugPrint('Error loading admin users: $e');
+      if (!mounted) return;
       setState(() {
         isLoading = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error loading admin users: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error loading admin users: $e')));
     }
   }
 
   Future<void> makeAdmin() async {
     final email = emailController.text.trim();
     if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Please enter an email address')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Please enter an email address')));
       return;
     }
 
@@ -72,14 +77,16 @@ class _AdminSettingsState extends State<AdminSettings> {
 
     try {
       // First check if the user exists
-      QuerySnapshot userSnapshot = await FirebaseFirestore.instance
-          .collection('user')
-          .where('email', isEqualTo: email)
-          .limit(1)
-          .get();
+      QuerySnapshot userSnapshot =
+          await FirebaseFirestore.instance
+              .collection('user')
+              .where('email', isEqualTo: email)
+              .limit(1)
+              .get();
 
       if (userSnapshot.docs.isEmpty) {
         // User doesn't exist
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('User with this email does not exist')),
         );
@@ -95,20 +102,22 @@ class _AdminSettingsState extends State<AdminSettings> {
           .doc(userSnapshot.docs.first.id)
           .update({'isAdmin': true});
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('User has been made an admin')),
-      );
-      
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('User has been made an admin')));
+
       // Clear the text field
       emailController.clear();
-      
+
       // Reload the admin list
       loadAdminUsers();
     } catch (e) {
-      print('Error making admin: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error making admin: $e')),
-      );
+      debugPrint('Error making admin: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error making admin: $e')));
       setState(() {
         isLoading = false;
       });
@@ -121,22 +130,22 @@ class _AdminSettingsState extends State<AdminSettings> {
     });
 
     try {
-      await FirebaseFirestore.instance
-          .collection('user')
-          .doc(userId)
-          .update({'isAdmin': false});
+      await FirebaseFirestore.instance.collection('user').doc(userId).update({
+        'isAdmin': false,
+      });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Admin rights removed')),
-      );
-      
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Admin rights removed')));
       // Reload the admin list
       loadAdminUsers();
     } catch (e) {
-      print('Error removing admin: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error removing admin: $e')),
-      );
+      debugPrint('Error removing admin: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error removing admin: $e')));
       setState(() {
         isLoading = false;
       });
@@ -146,9 +155,7 @@ class _AdminSettingsState extends State<AdminSettings> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Admin Settings'),
-      ),
+      appBar: AppBar(title: Text('Admin Settings')),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -186,29 +193,30 @@ class _AdminSettingsState extends State<AdminSettings> {
             ),
             SizedBox(height: 16),
             Expanded(
-              child: isLoading
-                  ? Center(child: CircularProgressIndicator())
-                  : adminUsers.isEmpty
+              child:
+                  isLoading
+                      ? Center(child: CircularProgressIndicator())
+                      : adminUsers.isEmpty
                       ? Center(child: Text('No admin users found'))
                       : ListView.builder(
-                          itemCount: adminUsers.length,
-                          itemBuilder: (context, index) {
-                            final admin = adminUsers[index];
-                            return ListTile(
-                              leading: CircleAvatar(
-                                child: Text(
-                                  (admin['name'] ?? 'A')[0].toUpperCase(),
-                                ),
+                        itemCount: adminUsers.length,
+                        itemBuilder: (context, index) {
+                          final admin = adminUsers[index];
+                          return ListTile(
+                            leading: CircleAvatar(
+                              child: Text(
+                                (admin['name'] ?? 'A')[0].toUpperCase(),
                               ),
-                              title: Text(admin['name'] ?? 'No name'),
-                              subtitle: Text(admin['email'] ?? 'No email'),
-                              trailing: IconButton(
-                                icon: Icon(Icons.delete, color: Colors.red),
-                                onPressed: () => removeAdmin(admin['id']),
-                              ),
-                            );
-                          },
-                        ),
+                            ),
+                            title: Text(admin['name'] ?? 'No name'),
+                            subtitle: Text(admin['email'] ?? 'No email'),
+                            trailing: IconButton(
+                              icon: Icon(Icons.delete, color: Colors.red),
+                              onPressed: () => removeAdmin(admin['id']),
+                            ),
+                          );
+                        },
+                      ),
             ),
           ],
         ),
